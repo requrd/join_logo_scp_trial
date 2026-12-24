@@ -35,7 +35,15 @@ exports.exec = (save_dir, save_name, target, ffgioption, ffoption) => {
   args.push(path.join(save_dir,`${save_name}.mp4`));
   //console.log(args);
   try {
-    spawnSync(FFMPEG_COMMAND, args, { stdio: "inherit" });
+    const result = spawnSync(FFMPEG_COMMAND, args, { stdio: "inherit" });
+    if (result.error) {
+      throw result.error;
+    }
+    if (result.status !== 0) {
+      console.error(`ffmpeg failed: code=${result.status}, signal=${result.signal}`);
+      // 呼び出し元の後片付け(-r)を実行させるため、ここではexitしない
+      process.exitCode = result.status || 1;
+    }
   } catch (e) {
     console.error(e);
     process.exit(-1);
