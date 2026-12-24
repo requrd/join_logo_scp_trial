@@ -4,18 +4,26 @@ async = require("async");
 const createfile = (inputfiles, outputfile) =>{
   return new Promise((resolve, reject) => {
     const writer = fs.createWriteStream(outputfile, {encoding: 'utf-8'});
+    writer.on("error", reject);
     async.mapSeries(inputfiles, (fn, callback) => {
       const reader = fs.createReadStream(fn, {encoding: 'utf-8'});
+      reader.on("error", callback);
       reader.on("end", () => {
         reader.unpipe();
         callback();
       });
       reader.pipe(writer, { end: false });
-    }, () => {
-      // finally, close the WritableStream
-      writer.end();
-      console.log(`create_done: ${outputfile}`);
-      resolve();
+    }, (err) => {
+      if (err) {
+        writer.destroy();
+        reject(err);
+        return;
+      }
+      // 書き込みが終わる前に進むと、ffmpegが空や途中までのAVSを読んでしまう
+      writer.end(() => {
+        console.log(`create_done: ${outputfile}`);
+        resolve();
+      });
     });
   });
 };
